@@ -738,6 +738,58 @@
       line-height: 1.65;
     }
 
+    /* 푸터 방문자 카운터 (가입 없는 무료 공개 카운터 · 황동 명판 느낌) */
+    .visitor-counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 16px;
+      padding: 8px 20px 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(224, 178, 99, 0.12), rgba(224, 178, 99, 0.04));
+      box-shadow: inset 0 1px 0 rgba(244, 237, 225, 0.06);
+      font-size: 15px;
+      line-height: 1.2;
+      color: var(--muted);
+    }
+    .visitor-counter[hidden] { display: none; }
+    .visitor-counter .vc-disc {
+      width: 30px;
+      height: 30px;
+      flex: 0 0 30px;
+    }
+    .visitor-counter .vc-label {
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .visitor-counter .vc-divider {
+      width: 1px;
+      height: 18px;
+      flex: 0 0 1px;
+      background: var(--line-strong);
+    }
+    .visitor-counter .vc-value {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+      font-family: "Hahmlet", "Pretendard", serif;
+      font-weight: 800;
+      font-size: 26px;
+      line-height: 1;
+      letter-spacing: -0.01em;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .visitor-counter .vc-unit {
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
     .toast {
       position: fixed;
       left: 50%;
@@ -1039,6 +1091,18 @@
         <div style="color:var(--text); font-weight:700; margin-bottom:4px;">LP에 빠지다 (엘피에빠지다) · 대표 이병민</div>
         <div>충청남도 예산군 예산읍 임성로 26-1 · 문의 010-7794-4420 (안심번호 0507-1395-4420)</div>
         <div style="margin-top:6px;">정보 확인 기준: 2026년 12월 공개 매장·언론 보도 자료 기준 (가격·영업시간은 방문 전 전화 확인 권장)</div>
+        <div class="visitor-counter js-visitor-counter" hidden>
+          <svg class="vc-disc" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="19" fill="#0E0B09" stroke="#E0B263" stroke-width="1.5"/>
+            <circle cx="20" cy="20" r="14" fill="none" stroke="rgba(244,237,225,0.22)" stroke-width="1"/>
+            <circle cx="20" cy="20" r="10.5" fill="none" stroke="rgba(244,237,225,0.18)" stroke-width="1"/>
+            <circle cx="20" cy="20" r="6.5" fill="#E0B263"/>
+            <circle cx="20" cy="20" r="2" fill="#171310"/>
+          </svg>
+          <span class="vc-label">누적 방문</span>
+          <span class="vc-divider" aria-hidden="true"></span>
+          <span class="vc-value"><span class="js-visit-count">0</span><span class="vc-unit">명</span></span>
+        </div>
       </footer>
     </div>
 
@@ -1268,6 +1332,18 @@
         <div style="color:var(--text); font-weight:700; margin-bottom:4px;">LP Pajida (LP에 빠지다) · Owner Lee Byeong-min</div>
         <div>26-1 Imseong-ro, Yesan-eup, Yesan-gun, Chungcheongnam-do, Korea · Tel +82 10-7794-4420 (Naver 0507-1395-4420)</div>
         <div style="margin-top:6px;">Information based on public shop and press sources as of December 2026 (call ahead to confirm prices and hours).</div>
+        <div class="visitor-counter js-visitor-counter" hidden>
+          <svg class="vc-disc" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="19" fill="#0E0B09" stroke="#E0B263" stroke-width="1.5"/>
+            <circle cx="20" cy="20" r="14" fill="none" stroke="rgba(244,237,225,0.22)" stroke-width="1"/>
+            <circle cx="20" cy="20" r="10.5" fill="none" stroke="rgba(244,237,225,0.18)" stroke-width="1"/>
+            <circle cx="20" cy="20" r="6.5" fill="#E0B263"/>
+            <circle cx="20" cy="20" r="2" fill="#171310"/>
+          </svg>
+          <span class="vc-label">Total Visits</span>
+          <span class="vc-divider" aria-hidden="true"></span>
+          <span class="vc-value"><span class="js-visit-count">0</span></span>
+        </div>
       </footer>
     </div>
   </main>
@@ -1306,6 +1382,43 @@
       var q = '';
       try { q = (new URLSearchParams(window.location.search).get('lang') || '').toLowerCase(); } catch (e) {}
       setLang(q === 'en' ? 'en' : 'ko', false);
+    })();
+  </script>
+  <script>
+    /* 푸터 방문자 카운터: 가입 없는 무료 공개 카운터(Abacus)에 방문 1회를 기록하고 숫자만 받아 표시.
+       통신이 막히면 마지막으로 성공한 숫자를 보여 주고, 그마저 없으면 카운터를 숨깁니다. */
+    (function () {
+      var counters = document.querySelectorAll('.js-visitor-counter');
+      if (!counters.length) { return; }
+      var ENDPOINT = 'https://abacus.jasoncameron.dev/hit/lppajida/visits';
+      var CACHE_KEY = 'lppajida_visit_count';
+
+      function show(value) {
+        var text = String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        for (var i = 0; i < counters.length; i++) {
+          var el = counters[i].querySelector('.js-visit-count');
+          if (el) { el.textContent = text; }
+          counters[i].hidden = false;
+        }
+      }
+      function showCached() {
+        var cached = null;
+        try { cached = window.localStorage.getItem(CACHE_KEY); } catch (e) {}
+        if (cached && /^\d{1,12}$/.test(cached)) { show(cached); }
+      }
+      if (typeof window.fetch !== 'function') { showCached(); return; }
+      window.fetch(ENDPOINT, { method: 'GET', cache: 'no-store', referrerPolicy: 'no-referrer' })
+        .then(function (res) {
+          if (!res.ok) { throw new Error('HTTP ' + res.status); }
+          return res.json();
+        })
+        .then(function (data) {
+          var value = data ? data.value : null;
+          if (typeof value !== 'number' || !isFinite(value) || value < 0) { throw new Error('unexpected counter response'); }
+          try { window.localStorage.setItem(CACHE_KEY, String(value)); } catch (e) {}
+          show(value);
+        })
+        .catch(showCached);
     })();
   </script>
 </body>
